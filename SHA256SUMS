@@ -10,5 +10,5 @@ e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  ./p2slice/__in
 06d93ce4d90969fba59e5d68139e01d3ea0272080da8144428542a490d68c0a8  ./p2slice/wire.py
 65318a7fc973783f8eec6977ae82bafec334d4c6d3b8684dabb36bf1e69cba64  ./tests/test_corrections.py
 b3340418721c5779c14f533181e180fc28d413295cd0d131d7dcca1d1365e733  ./tests/test_review.py
-f4869c2e03a9b3668b573c54e3d314efc51d001276ce91d5c186400cf77f90dd  ./.github/workflows/reviewer-checks.yml
+1cf4a06e434f35e1f5f6938dcddb5b3305e5e56042207f2189d4f13510439882  ./.github/workflows/reviewer-checks.yml
 e28e3c31da9a80bec88045ce7f04f2edfa229fcc494b5287bbbdb35b1c1104c5  ./examples/browser_check.py
