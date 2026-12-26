@@ -1,0 +1,56 @@
+{
+  "frozen_head": "a436dba51aa77610341dd19c20012c77a61e8683",
+  "frozen_tree": "0b68d9a9a861f564b8ad782c3a6d4a57fbf32fd2",
+  "source_files": [
+    {
+      "file": "p2slice/current_scope.py",
+      "origin_path": "p2/current_scope.py",
+      "origin_blob": "412191a495c3575f4655906446b8e99ae7b32a45",
+      "mode": "exact_file",
+      "sha256": "07bfd7b329a9fb66ce990f31aceaebbddd0b457bdcfebe3e95cb62ce13b57a06"
+    },
+    {
+      "file": "p2slice/wire.py",
+      "origin_path": "p2/wire.py",
+      "origin_blob": "06a18fd267ed0c7d1b3395e94632a812d8c78a42",
+      "mode": "exact_file",
+      "sha256": "06d93ce4d90969fba59e5d68139e01d3ea0272080da8144428542a490d68c0a8"
+    },
+    {
+      "file": "p2slice/loan_math.py",
+      "origin_path": "domains/applicant.py",
+      "origin_blob": "411ddb27d7a4c489c88bf4cb8b38014da67ff402",
+      "mode": "exact_ranges_with_import_scaffold",
+      "ranges": [
+        {
+          "name": "_usable",
+          "start": 140,
+          "end": 143,
+          "sha256": "fac976d21da1900fc9e61e81559c8eb38de0ace51f07cbe1452361594660ceb4"
+        },
+        {
+          "name": "_value",
+          "start": 146,
+          "end": 148,
+          "sha256": "a30da7a1855bb7a328b7e35ddf2a56fe78222c1db16219f1514c0275d436132f"
+        },
+        {
+          "name": "_amount",
+          "start": 151,
+          "end": 153,
+          "sha256": "4768793acb426e6589d553d9955126fe8a10664bb5654915a0172657700af037"
+        },
+        {
+          "name": "_loan_math",
+          "start": 256,
+          "end": 287,
+          "sha256": "1298229c19073039b6801d484b891f413ada4bfe636110383c8e5b1866d24993"
+        }
+      ],
+      "sha256": "56616239313cf530244569e58ebe97a34f72c527c0760922497bd8738e4a16ee"
+    }
+  ],
+  "new_adapter": "examples/reviewer.py",
+  "new_tests": "tests/test_review.py",
+  "scope": "Selected applicant-side calculation and source applicability; not a complete applicant workflow or credit approval engine."
+}
