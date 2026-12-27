@@ -2,6 +2,7 @@
 from http.client import HTTPConnection
 from http.server import ThreadingHTTPServer
 import json
+import socket
 import subprocess
 import sys
 from threading import Thread
@@ -63,6 +64,28 @@ class WorksheetIO(unittest.TestCase):
                 result = self.request("/prepare", raw, 400)
                 self.assertEqual(set(result), {"state", "error"})
                 self.assertEqual(result["state"], "INVALID_RUN")
+
+    def test_size_boundary_replies_without_resetting_the_upload(self):
+        raw = json.dumps({"draft": example(), "base": None, "expected": None}).encode()
+        self.assertEqual(self.request("/prepare", raw.ljust(MAX_BYTES))["format"], "applicant-sheet/1")
+        for delta in (1, 8192, MAX_BYTES + 17):
+            with self.subTest(delta=delta):
+                refused = self.request("/prepare", raw.ljust(MAX_BYTES + delta), 400)
+                self.assertEqual(refused["error"]["code"], "SIZE")
+                self.assertNotIn("result", refused)
+
+    def test_short_body_cannot_be_accepted_as_a_complete_review(self):
+        raw = json.dumps({"draft": example(), "base": None, "expected": None}).encode()
+        conn = HTTPConnection(*self.server.server_address, timeout=3)
+        try:
+            conn.request("POST", "/prepare", raw, {"Content-Type": "application/json",
+                                                  "Content-Length": str(len(raw) + 10)})
+            conn.sock.shutdown(socket.SHUT_WR)
+            response = conn.getresponse()
+            self.assertEqual(response.status, 400)
+            self.assertEqual(json.load(response)["error"]["code"], "INCOMPLETE_BODY")
+        finally:
+            conn.close()
 
     def test_browser_file_reopens_in_new_cli_process_and_back(self):
         form = example()

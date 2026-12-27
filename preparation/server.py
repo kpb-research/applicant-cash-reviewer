@@ -1,6 +1,7 @@
 """A stateless loopback transport. It never reads client-supplied paths."""
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from time import monotonic
 
 from p2slice.wire import Invalid
 
@@ -14,6 +15,27 @@ FILES = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascrip
 
 
 class Handler(BaseHTTPRequestHandler):
+    timeout = 10
+
+    def reject_oversize(self, size):
+        # A close with unread bytes can reset the socket before a local client
+        # finishes sending. Refuse first, then discard briefly in fixed chunks.
+        self.close_connection = True
+        self.reply(encode({"state": "INVALID_RUN", "error": Invalid("SIZE").error}), status=400)
+        deadline = monotonic() + 1
+        try:
+            while size > 0:
+                remaining = deadline - monotonic()
+                if remaining <= 0:
+                    break
+                self.connection.settimeout(remaining)
+                chunk = self.rfile.read1(min(size, 65536))
+                if not chunk:
+                    break
+                size -= len(chunk)
+        except OSError:
+            pass  # Rejection already sent. No review will be made.
+
     def log_message(self, *_):
         pass  # No activity or applicant records on disk.
 
@@ -61,9 +83,16 @@ class Handler(BaseHTTPRequestHandler):
                     or self.headers.get_content_type() != "application/json"):
                 raise Invalid("BAD_REQUEST")
             size = int(lengths[0])
-            if not 0 < size <= MAX_BYTES:
-                raise Invalid("SIZE")
-            body = read_json(self.rfile.read(size))
+            if size > MAX_BYTES:
+                self.reject_oversize(size)
+                return
+            try:
+                raw = self.rfile.read(size)
+            except TimeoutError as exc:
+                raise Invalid("INCOMPLETE_BODY") from exc
+            if len(raw) != size:
+                raise Invalid("INCOMPLETE_BODY")
+            body = read_json(raw)
             if self.path == "/open":
                 result = reopen(body)
             else:
