@@ -29,4 +29,6 @@ jobs:
           python -m pip install playwright==1.62.0
           python -m playwright install --with-deps chromium
       - name: Check local browser interactions
-        run: python -B -m examples.browser_check
+        run: |
+          python -B -m examples.browser_check
+          python -B -m preparation.browser_check
