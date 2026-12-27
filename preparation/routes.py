@@ -1,5 +1,5 @@
 """Derive purpose from the applicant's choices, never from a spend category."""
-from .fields import CHANNELS, PRODUCTS, ROUTES
+from .fields import CHANNELS, FACTS, PRODUCTS, ROUTES
 
 QUESTIONS = {
     "plain": "Apa yang perlu saya periksa untuk kartu pertama langsung di bank?",
@@ -12,8 +12,8 @@ QUESTIONS = {
 }
 # These are checks the applicant controls, never issuer requirements.
 ACTIONS = {
-    "plain": "Cek formulir dan biaya kartu biasa langsung di kanal resmi bank. "
-             "Belanja di marketplace tidak menjadikannya co-brand. Tidak perlu mengarang kartu acuan.",
+    "plain": "Cocokkan nama kartu biasa, iuran dan tanggal jatuh tempo langsung di kanal resmi bank. "
+             "Belanja di marketplace tidak menjadikannya co-brand. Jalur ini tidak memakai kartu acuan.",
     "partner": "Cocokkan nama produk co-brand, biaya, pihak yang menerima dokumen dan "
                "bukti yang diteruskan mitra ke bank. Bukti dari mitra belum memastikan isi yang dilihat bank.",
     "reference": "Siapkan tagihan bertanggal, usia kartu, fasilitas dan riwayat pembayaran. "
@@ -100,3 +100,28 @@ def match_filing(target, filing, flag):
         flag("FILE_SCOPE", "filing.product", "Cocokkan produk, bank dan kanal pengiriman dengan tujuan ini.")
         return "UNKNOWN"
     return "MATCHED"
+
+
+def question_for_channel(target, scope, checks):
+    """A conversation starter. The tool sends nothing."""
+    if scope == "OTHER_FILE":
+        return "Kanal mana yang menangani produk ini, dan bagaimana saya memastikan berkasnya terpisah?"
+    if scope == "MATCHED":
+        for issue in checks:
+            if issue["code"] in ("SUBMITTED_DIFFERS", "ISSUER_DIFFERS"):
+                key = issue["field"].split(".")[0]
+                return (f"Bisakah saya memeriksa angka {FACTS[key].lower()} dan periode yang tercatat? "
+                        "Bila perlu koreksi, bagaimana caranya tanpa mengirim permohonan kedua?")
+        if target["route"] in ("R1", "R2"):
+            return ("Bagaimana saya memeriksa status berkas ini dan memastikan angka penghasilan serta "
+                    "kewajiban mana yang diterima bank tanpa mengirim ulang?")
+    return {
+        "plain": "Untuk kartu pertama biasa, bukti penghasilan apa yang bisa saya gunakan dan "
+                 "bagaimana cara mengecek iuran serta jadwal pelunasan penuh?",
+        "partner": "Bagian mana yang ditangani mitra, dan bagaimana saya bisa mengecek apa yang diterima bank?",
+        "reference": "Apakah kartu acuan saya relevan, dan periode tagihan mana yang perlu saya siapkan?",
+        "temporary": "Kapan kenaikan berakhir dan limit apa yang berlaku kembali saat itu?",
+        "permanent": "Bagaimana saya memastikan perubahan ini permanen dan terpisah dari kenaikan sementara?",
+        "secured": "Berapa dana yang diblokir, kapan bisa dilepas, dan biaya apa yang tetap berjalan?",
+        "loan": "Berapa pencairan bersih, biaya yang dibayar terpisah dan jadwal pembayaran tertulis?",
+    }.get(target["product"], "Produk dan kanal resmi mana yang sesuai dengan tujuan ini?")

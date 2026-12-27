@@ -2,7 +2,7 @@
 from .cash import compare_cash
 from .evidence import compare, existing_card
 from .fields import FACTS, validate
-from .routes import identify, match_filing
+from .routes import identify, match_filing, question_for_channel
 
 
 def review(draft):
@@ -27,9 +27,18 @@ def review(draft):
         state = "WAIT_IMPROVE"
     else:
         state = "PROCEED_WITH_ACTIONS"
+    ask = question_for_channel(target, scope, checks)
+    chosen_step = {
+        "clarify": ask,
+        "wait": "Unduh catatan ini. Saat bukti atau dana berubah, buka lagi dan perbarui hanya isian terkait.",
+        "alternative": target["alternative"],
+        "prepare": target["action"] if state == "PROCEED_WITH_ACTIONS" else
+                   "Siapkan salinan sumber dan tangani catatan yang belum selesai sebelum melanjutkan.",
+    }.get(target["choice"])
     return {
         "state": state, "target": target, "filing_match": scope, "facts": facts,
         "facility": facility, "cash": cash, "checks": checks,
+        "ask": ask, "chosen_step": chosen_step,
         "approval": "ABSTAIN", "limit_estimate": "N_A_WITH_REASON", "issuer_policy": "UNKNOWN",
         "boundary": "Simulasi persiapan saja. Keputusan, limit baru dan aturan internal bank tidak dinilai. "
                     "Tidak ada dokumen yang diverifikasi atau dikirim oleh alat ini.",

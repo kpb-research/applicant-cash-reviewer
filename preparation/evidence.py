@@ -1,4 +1,5 @@
 """Read each evidence layer independently. The app verifies no documents."""
+from .cash import rupiah
 from .fields import FACTS
 
 
@@ -56,7 +57,8 @@ def compare(key, fact, filing, scope, flag):
     visible = issuer["value"] if scope == "MATCHED" and issuer["status"] != "UNKNOWN" else None
     if observed is not None and submitted is not None and observed != submitted:
         flag("SUBMITTED_DIFFERS", f"{key}.submitted",
-             f"{title} — bandingkan sumber dan periode dengan salinan formulir. Koreksi salah baca di sini. "
+             f"{title} di catatan {rupiah(observed)}, di salinan {rupiah(submitted)}. "
+             "Bandingkan sumber dan periode. Koreksi salah baca di sini. "
              "Bila formulir memang berbeda, tanyakan prosedur koreksi lewat kanal resmi dan simpan buktinya.")
     if visible is not None and any(value is not None and visible != value for value in (observed, submitted)):
         flag("ISSUER_DIFFERS", f"{key}.visible",
@@ -88,6 +90,9 @@ def existing_card(draft, facts, flag):
         flag("FACILITY_AMOUNT", "temporary.observed", "Cek nilai fasilitas sementara yang memiliki tanggal akhir ini.")
     if temporary is not None and end and end < day:
         flag("EXPIRED_FACILITY", "card.expires", "Fasilitas sementara sudah berakhir. Konfirmasi limit yang berlaku.")
+    elif temporary is not None and end and draft["plan"]["when"] and end < draft["plan"]["when"]:
+        flag("ENDS_BEFORE_NEED", "card.expires",
+             "Limit sementara berakhir sebelum kebutuhan. Periksa kembali fasilitas permanen.")
     if balance is not None and permanent is not None and balance > permanent:
         flag("ABOVE_PERMANENT", "card.balance",
              "Total terutang melebihi limit permanen yang dicatat. Tinjau pelunasan sebelum fasilitas berubah.", "wait")

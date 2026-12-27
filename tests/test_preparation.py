@@ -288,3 +288,27 @@ class PortableFile(unittest.TestCase):
         with self.assertRaisesRegex(Invalid, "STALE_REVISION"):
             prepare(first(), expected="stale")
         self.assertEqual(len(current["versions"]), MAX_VERSIONS)
+
+    def test_applicant_choice_is_distinct_from_an_assessment(self):
+        form = filed()
+        prior = review(form)
+        for choice in ("wait", "prepare", "alternative", "clarify"):
+            form["plan"]["choice"] = choice
+            result = review(form)
+            self.assertEqual(prior["cash"], result["cash"])
+            self.assertEqual(result["state"], "REVIEW_REQUIRED")
+            self.assertEqual(result["target"]["choice"], choice)
+            self.assertTrue(result["chosen_step"])
+        self.assertIn("penghasilan", prior["ask"])
+        form["income"]["submitted"] = 5000000
+        self.assertNotEqual(review(form)["ask"], prior["ask"])
+
+    def test_cannot_reassign_existing_proof_in_a_revision(self):
+        sheet = prepare(filed())
+        original = sheet["versions"][0]["digest"]
+        switched = correct(sheet, original, {"plan.first": "partner", "plan.channel": "partner"})
+        self.assertEqual(switched["result"]["filing_match"], "OTHER_FILE")
+        with self.assertRaisesRegex(Invalid, "FILING_CHANGED"):
+            correct(switched, switched["versions"][-1]["digest"],
+                    {"filing.product": "partner", "filing.channel": "partner"})
+        self.assertEqual(reopen(switched), switched)

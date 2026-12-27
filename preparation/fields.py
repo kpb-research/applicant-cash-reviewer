@@ -4,8 +4,8 @@ from datetime import date
 from p2slice.wire import Invalid
 
 BANKS = {"A": "Bank A", "B": "Bank B", "C": "Bank C"}
-CHANNELS = {"branch": "Kantor bank", "digital": "Aplikasi atau situs bank",
-            "partner": "Aplikasi mitra / marketplace", "other": "Kanal lain"}
+CHANNELS = {"branch": "Kantor bank", "digital": "Aplikasi / web bank",
+            "partner": "Mitra / marketplace", "other": "Kanal lain"}
 PRODUCTS = {
     "plain": "Kartu pertama biasa", "partner": "Kartu pertama co-brand",
     "reference": "Kartu acuan ke penerbit lain", "temporary": "Kenaikan sementara",
@@ -16,9 +16,9 @@ ROUTES = {"plain": "R2", "partner": "R1", "reference": "R3", "temporary": "R4",
           "permanent": "R4", "secured": "R5", "loan": "R6"}
 FACTS = {"income": "Penghasilan bersih", "obligations": "Kewajiban bulanan",
          "permanent": "Limit permanen saat ini", "temporary": "Limit sementara (total)"}
-SOURCE = {"record": "Catatan atau dokumen saya", "self": "Ingatan saya"}
-PROOF = {"copy": "Salinan yang benar-benar dikirim", "memory": "Ingatan, tanpa salinan"}
-ACK = {"field": "Konfirmasi penerbit atas angka ini", "general": "Tanda terima umum / dugaan"}
+SOURCE = {"record": "Catatan saya", "self": "Ingatan saya"}
+PROOF = {"copy": "Salinan terkirim", "memory": "Hanya ingatan"}
+ACK = {"field": "Konfirmasi angka", "general": "Resi umum / dugaan"}
 CHOICES = {"clarify": "Minta penjelasan", "wait": "Tunggu dan perbaiki",
            "alternative": "Bandingkan alternatif", "prepare": "Siapkan dokumen"}
 
@@ -47,7 +47,7 @@ FIELDS = {
         "increase": ("Jenis kenaikan", {"temporary": "Sementara", "permanent": "Permanen"}),
         "bank": ("Kode bank tujuan (rekaan)", BANKS),
         "channel": ("Kanal yang dipilih", CHANNELS),
-        "use": ("Tujuan penggunaan", {"daily": "Belanja rutin", "online": "Belanja di marketplace",
+        "use": ("Tujuan penggunaan", {"daily": "Belanja rutin", "online": "Di marketplace",
                                       "single": "Kebutuhan sekali", "other": "Kebutuhan lain"}),
         "when": ("Tanggal kebutuhan", "date"),
         "choice": ("Langkah yang saya pilih", CHOICES),
@@ -85,7 +85,7 @@ FIELDS = {
         "basis": ("Sumber penawaran", {"document": "Dokumen KTA", "estimate": "Perkiraan saya"}),
         "need": ("Dana bersih yang dibutuhkan", "money"),
         "principal": ("Pokok pinjaman", "money"), "fees": ("Biaya di muka", "money"),
-        "mode": ("Cara membayar biaya", {"DEDUCTED": "Dipotong dari pencairan",
+        "mode": ("Cara membayar biaya", {"DEDUCTED": "Dipotong di awal",
                                             "PAID_SEPARATELY": "Dibayar terpisah"}),
         "payment": ("Angsuran bulanan tercantum", "money"), "months": ("Tenor dalam bulan", "months"),
     },

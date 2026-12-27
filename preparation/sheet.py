@@ -4,7 +4,7 @@ import json
 
 from p2slice.wire import Invalid, decode, digest
 
-from .fields import FIELDS, exact, validate
+from .fields import FACTS, FIELDS, exact, validate
 from .review import review
 
 FORMAT = "applicant-sheet/1"
@@ -37,6 +37,21 @@ def _entry(draft, prior):
     return dict(value, digest=digest({"format": FORMAT, **value}))
 
 
+def _check_origin(before, after):
+    """A counterfactual may change the plan, never silently relabel existing proof."""
+    carrying = any(
+        before[key][column] is not None and after[key][column] is not None
+        for key in FACTS for column in ("submitted", "visible")
+    )
+    if carrying:
+        for name in ("product", "bank", "channel"):
+            original = before["filing"][name]
+            if original and original != after["filing"][name]:
+                raise Invalid("FILING_CHANGED", f"filing.{name}",
+                              "Jangan pindahkan bukti ke berkas lain. Ubah Tujuan untuk simulasi, "
+                              "atau mulai lembar baru untuk berkas berbeda.")
+
+
 def _assemble(versions):
     draft = versions[-1]["draft"]
     previous = versions[-2]["draft"] if len(versions) > 1 else None
@@ -56,6 +71,8 @@ def reopen(sheet):
     for item in versions:
         exact(item, ("draft", "previous", "digest"), "versions")
         validate(item["draft"])
+        if restored:
+            _check_origin(restored[-1]["draft"], item["draft"])
         fresh = _entry(item["draft"], prior)
         if fresh != item or (restored and restored[-1]["draft"] == fresh["draft"]):
             raise Invalid("BROKEN_LINK", message="Isi atau urutan revisi berubah. Gunakan lembar yang disimpan.")
@@ -75,6 +92,8 @@ def prepare(draft, base=None, expected=None):
         raise Invalid("STALE_REVISION", message="Revisi telah berubah. Periksa kembali berkas acuan.")
     if versions and versions[-1]["draft"] == draft:
         return _assemble(versions)
+    if versions:
+        _check_origin(versions[-1]["draft"], draft)
     if len(versions) == MAX_VERSIONS:
         raise Invalid("HISTORY_FULL", message="Batas 32 revisi. Simpan lembar dan mulai salinan baru.")
     return _assemble([*versions, _entry(draft, latest)])

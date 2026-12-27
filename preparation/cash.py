@@ -63,7 +63,7 @@ def _loan(draft, observed, flag):
         return {"value": value, "status": "KNOWN", "source": source}
 
     # The worksheet asks for a single combined figure including the reserve.
-    # Split it only at the original function boundary. Never infer it when blank.
+    # Keep it intact without inventing a split between these components.
     costs = draft["budget"]["costs"]
     evidence = {"monthly_income": known(observed["income"]),
                 "monthly_obligations": known(observed["obligations"]),
@@ -71,11 +71,10 @@ def _loan(draft, observed, flag):
                 "loan_terms": known({"principal": q["principal"], "fees": q["fees"],
                                      "monthly_payment": q["payment"], "tenor_months": q["months"],
                                      "fee_treatment": q["mode"]}, "SYNTHETIC_DOCUMENT")}
-    if costs is not None:
-        evidence.update(household_monthly_costs=known(costs), irregular_monthly_reserve=known(0))
     values = _loan_math(evidence, True)
+    after_payment = values["income_after_stated_commitments_and_payment_idr"]
     result.update(funding_margin_idr=-values["cash_gap_after_upfront_fees_idr"],
-                  monthly_remaining_idr=values.get("monthly_cash_after_stated_costs_idr"),
+                  monthly_remaining_idr=None if costs is None else after_payment - costs,
                   received_idr=values["funding_received_idr"],
                   separate_fees_idr=values["fees_due_separately_idr"],
                   net_idr=values["net_cash_after_upfront_fees_idr"], need_idr=q["need"],
