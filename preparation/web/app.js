@@ -14,7 +14,7 @@ const day = value => {
   return [Number(date), names[Number(month) - 1], year].join(' ');
 };
 const last = sheet => sheet.versions.at(-1);
-let config, current = null, generation = 0, dirty = false, saved = false;
+let config, current = null, generation = 0, dirty = false, fileStatus = null;
 
 function node(tag, text = '', style = '') {
   const element = document.createElement(tag);
@@ -218,7 +218,7 @@ function balances(result) {
   if (!cash.basis) return;
   const grid = node('div', '', 'pair');
   for (const [title, value, note] of [
-    [loan ? 'Pencairan bersih' : 'Dana untuk pelunasan', cash.funding_margin_idr,
+    [loan ? 'Selisih pencairan' : 'Selisih pelunasan', cash.funding_margin_idr,
       loan ? 'Setelah biaya dan kebutuhan' : 'Dana bebas dikurangi pelunasan'],
     ['Sisa per bulan', cash.monthly_remaining_idr, 'Setelah biaya dan beban rutin']
   ]) {
@@ -276,7 +276,8 @@ function facts(result, draft) {
         if (record.value != null && value == null) info.unshift('Catatan asal ' + money(record.value));
         term.append(node('small', info.join(' · ')));
       }
-      const edit = command(value == null ? 'UNKNOWN' : money(value), () => jump(key + '.' + fieldName),
+      const shown = record.status === 'NOT_SENT' ? 'Belum dikirim' : value == null ? 'UNKNOWN' : money(value);
+      const edit = command(shown, () => jump(key + '.' + fieldName),
                            value == null ? 'unknown-value' : 'edit-value');
       edit.setAttribute('aria-label', 'Periksa ' + config.facts[key] + ' · ' + label + ' · ' + edit.textContent);
       row.dataset.reading = key + '.' + name;
@@ -343,7 +344,7 @@ function render(sheet) {
   if (result.facility) {
     const facility = result.facility;
     const block = node('section', '', 'sums');
-    block.append(node('h3', 'Fasilitas saat ini'),
+    block.append(node('h3', 'Fasilitas yang tercatat'),
       item('Limit permanen', money(facility.permanent_idr)),
       item('Limit sementara, total', money(facility.temporary_total_idr)),
       item('Tanggal akhir sementara', day(facility.temporary_end)),
@@ -384,7 +385,8 @@ function withdraw(message, hint = 'Periksa kembali setelah mengubah isian.') {
 function start(sample) {
   if (!canReplace()) return;
   current = null;
-  dirty = saved = false;
+  dirty = false;
+  fileStatus = null;
   populate(sample ? config.sample : null);
   $('revision').textContent = 'Belum ada revisi';
   withdraw('Mulai dari tujuan Anda', 'Lembar ini memisahkan tiga pertanyaan.');
@@ -403,22 +405,24 @@ function start(sample) {
 }
 
 function canReplace() {
-  return (!dirty && (!current || saved)) ||
-    window.confirm('Ganti isian di tab ini? Perubahan yang belum diunduh akan hilang.');
+  return (!dirty && (!current || fileStatus === 'opened')) ||
+    window.confirm(fileStatus === 'requested' && !dirty
+      ? 'Pastikan unduhan sudah tersimpan. Ganti lembar ini?'
+      : 'Ganti isian di tab ini? Perubahan yang belum diunduh akan hilang.');
 }
 
 function accept(sheet, opening) {
   const identical = current && last(current).digest === last(sheet).digest;
   current = sheet;
-  saved = opening || Boolean(identical && saved);
+  if (opening) fileStatus = 'opened';
+  else if (!identical) fileStatus = null;
   dirty = false;
   if (opening) populate(last(sheet).draft);
   $('restore').hidden = true;
   $('revision').textContent = 'Revisi ' + sheet.versions.length + ' · ' +
-    (saved ? 'Salinan lokal' : 'Belum diunduh');
+    (fileStatus === 'opened' ? 'Dibuka dari file' : fileStatus === 'requested' ? 'Unduhan diminta' : 'Belum diunduh');
   render(sheet);
   $('notice').textContent = opening ? 'Lembar dibuka dan dihitung ulang.' : '';
-  $('version').setAttribute('aria-live', 'polite');
   if (window.matchMedia('(max-width: 860px)').matches) {
     $('reviewBox').focus({preventScroll: true});
     $('reviewBox').scrollIntoView({block: 'start'});
@@ -427,10 +431,13 @@ function accept(sheet, opening) {
   }
 }
 
-function problem(error) {
+function problem(error, opening = false) {
   const text = error?.code || error?.path ? error.message : '';
   $('error').textContent = text || 'Pemeriksaan gagal. Periksa file, koneksi lokal dan isian, lalu coba lagi.';
-  if (inputs.has(error?.path)) {
+  if (opening) {
+    $('error').textContent = 'File tidak dibuka. Isian di tab ini tetap ada. ' + $('error').textContent;
+  }
+  if (!opening && inputs.has(error?.path)) {
     inputs.get(error.path).setAttribute('aria-invalid', 'true');
     jump(error.path);
   } else {
@@ -448,7 +455,7 @@ async function send(url, body) {
     if (!response.ok) throw data.error;
     accept(data, url === '/open');
   } catch (error) {
-    if (ticket === generation) problem(error);
+    if (ticket === generation) problem(error, url === '/open');
   }
 }
 
@@ -481,7 +488,7 @@ $('restore').onclick = () => {
 $('copy').onclick = () => {
   if (!canReplace()) return;
   current = null;
-  saved = false;
+  fileStatus = null;
   dirty = true;
   $('revision').textContent = 'Salinan tanpa riwayat';
   withdraw('Salinan baru', 'Periksa isian sebelum menyimpan lembar tanpa riwayat lama.');
@@ -493,7 +500,7 @@ $('file').onchange = () => {
   if (!file || !canReplace()) return;
   withdraw('Membuka lembar…', 'Isi dan riwayat akan diperiksa sebelum ditampilkan.');
   if (!file.size || file.size > config.max_bytes) {
-    problem({code: 'SIZE', message: 'Pilih file JSON tidak kosong hingga 512 KiB.'});
+    problem({code: 'SIZE', message: 'Pilih file JSON tidak kosong hingga 512 KiB.'}, true);
     return;
   }
   // Send the original bytes. JSON.parse in the browser would discard duplicate keys.
@@ -507,7 +514,7 @@ $('saveTop').onclick = $('download').onclick = () => {
   link.download = 'lembar-' + last(current).digest.slice(0, 10) + '-r' + current.versions.length + '.json';
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
-  saved = true;
+  if (fileStatus !== 'opened') fileStatus = 'requested';
   $('revision').textContent = 'Revisi ' + current.versions.length + ' · Unduhan diminta';
   $('notice').textContent = 'Cek file JSON di folder unduhan. Semua revisi di lembar ini ikut tersimpan.';
 };

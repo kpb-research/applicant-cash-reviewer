@@ -312,3 +312,72 @@ class PortableFile(unittest.TestCase):
             correct(switched, switched["versions"][-1]["digest"],
                     {"filing.product": "partner", "filing.channel": "partner"})
         self.assertEqual(reopen(switched), switched)
+
+
+class EvidenceBoundaries(unittest.TestCase):
+    def test_undated_available_cash_cannot_establish_positive_preparation(self):
+        form = first()
+        form["budget"].update(cash=1900000, spend=1000000)
+        baseline = review(form)
+        self.assertEqual(baseline["state"], "PROCEED_WITH_ACTIONS")
+        self.assertEqual(baseline["facts"]["income"]["submitted"]["status"], "NOT_SENT")
+        for on, code in ((None, "CASH_UNDATED"), ("2026-06-13", "CASH_RECHECK")):
+            form["budget"].update(on=on, cash=1900000)
+            pending = review(form)
+            self.assertEqual(pending["state"], "REVIEW_REQUIRED")
+            self.assertEqual(pending["cash"], baseline["cash"])
+            self.assertIn(code, codes(pending))
+            form["budget"]["cash"] = 900000
+            self.assertEqual(review(form)["state"], "WAIT_IMPROVE")
+
+    def test_uncorroborated_observation_and_same_day(self):
+        form = filed()
+        form["budget"].update(cash=1700000, spend=1300000)
+        form["income"].update(submitted=5000000, source="self")
+        form["obligations"].update(ack_on="2026-06-10", on="2026-06-10")
+        r = review(form)
+        self.assertEqual(r["state"], "REVIEW_REQUIRED")
+        self.assertEqual(r["facts"]["income"]["observed"]["status"], "SELF_REPORTED")
+        self.assertEqual(r["facts"]["obligations"]["observation_vs_filing"], "SAME_DAY")
+        self.assertIn("ACK_SAME_DAY", codes(r))
+        self.assertIn("SELF_REPORT", codes(r))
+
+    def test_expired_and_other_issuer_remain_separate_problems(self):
+        form = loan()
+        form["quote"].update(bank="C", until="2026-06-14")
+        r = review(form)
+        self.assertTrue({"QUOTE_ISSUER", "QUOTE_EXPIRED"} <= codes(r))
+        self.assertIsNone(r["cash"]["funding_margin_idr"])
+
+    def test_separate_facility_proofs_cannot_modify_household_cash(self):
+        form = filed()
+        form["plan"].update(goal="existing", relation="same", increase="permanent")
+        form["filing"]["product"] = "permanent"
+        form["permanent"].update(observed=7000000, on="2026-06-01", source="record", submitted=10500000,
+                                 proof="copy", visible=7000000, ack="field", ack_on="2026-06-11")
+        form["temporary"].update(observed=10500000, on="2026-06-03", source="record")
+        form["card"].update(balance=7500000, arrears=0, age=24, history="documented",
+                            statement_on="2026-06-02", expires="2026-07-02")
+        r = review(form)
+        self.assertEqual(r["facility"]["balance_over_permanent_idr"], 500000)
+        self.assertIn("ISSUER_DIFFERS", codes(r))
+        self.assertIsNone(r["facts"]["temporary"]["for_target"]["issuer"])
+        form["permanent"]["submitted"] = 7000000
+        fixed = review(form)
+        self.assertNotIn("ISSUER_DIFFERS", codes(fixed))
+        self.assertEqual(r["facility"], fixed["facility"])
+        self.assertEqual(r["cash"], fixed["cash"])
+
+    def test_dated_sources_are_bound_to_their_fact(self):
+        form = filed()
+        form["income"]["source"] = "pay_record"
+        form["obligations"]["source"] = "bills"
+        original = prepare(form)
+        revised = correct(original, original["versions"][-1]["digest"], {"income.submitted": 5000000})
+        for fact in ("income", "obligations"):
+            self.assertEqual(revised["result"]["facts"][fact]["observed"],
+                             original["result"]["facts"][fact]["observed"])
+            self.assertEqual(revised["result"]["facts"][fact]["observed"]["source"], form[fact]["source"])
+        form["obligations"]["source"] = "pay_record"
+        with self.assertRaisesRegex(Invalid, "BAD_OPTION"):
+            review(form)

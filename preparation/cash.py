@@ -50,8 +50,13 @@ def _loan(draft, observed, flag):
              "issuer": q["bank"], "product": "TERM_LOAN"}
     selected = {"decision_time": plan["as_of"], "scope": {"issuer": plan["bank"], "product": "TERM_LOAN"}}
     reasons = contradictions(selected, {"field": "loan_terms", "scope": scope})
+    if "EXPIRED" in reasons:
+        flag("QUOTE_EXPIRED", "quote.until", "Penawaran telah berakhir. Minta penawaran tertulis yang masih berlaku.")
+    if "ISSUER_SCOPE_MISMATCH" in reasons:
+        flag("QUOTE_ISSUER", "quote.bank", "Bank pada penawaran berbeda. Gunakan dokumen dari bank tujuan.")
+    if q["fees"] > q["principal"]:
+        flag("QUOTE_FEES", "quote.fees", "Biaya melebihi pokok. Periksa angka dan cara pembayarannya.")
     if reasons or q["fees"] > q["principal"]:
-        flag("QUOTE_SCOPE", "quote.on", "Periksa kesesuaian bank, tanggal dan besaran biaya. Penawaran belum digunakan.")
         return result
     if plan["when"] and plan["when"] > q["until"]:
         flag("QUOTE_DATES", "plan.when", "Penawaran berakhir sebelum kebutuhan. Minta konfirmasi untuk tanggal itu.")
@@ -90,14 +95,8 @@ def _loan(draft, observed, flag):
 def compare_cash(draft, target, facts, flag):
     observed = {key: item["for_target"]["observed"] for key, item in facts.items()}
     income, debt = observed["income"], observed["obligations"]
-    costs = draft["budget"]["costs"]
     cash_record = draft["budget"]
-    if cash_record["cash"] is not None and cash_record["on"] is None:
-        flag("CASH_UNDATED", "budget.on",
-             "Tanggal dana bebas tidak diketahui. Cek saldo terkini sebelum mengandalkan angka ini.", "note")
-    if cash_record["on"] and cash_record["on"] < target["as_of"] and cash_record["cash"] is not None:
-        flag("CASH_RECHECK", "budget.on",
-             "Dana bebas dicatat sebelum tanggal penilaian. Periksa kembali ketersediaannya.", "note")
+    costs = cash_record["costs"]
     if costs is None:
         flag("COSTS", "budget.costs", "Sertakan biaya hidup dan cadangan untuk pengeluaran tidak rutin.")
     room = income - debt - costs if None not in (income, debt, costs) else None
@@ -109,6 +108,13 @@ def compare_cash(draft, target, facts, flag):
         next_check = "Tunda atau kurangi belanja. Jangan hitung limit atau gaji mendatang sebagai kas saat ini."
     else:
         return {}
+    if cash_record["cash"] is not None and (target["route"] != "R6" or result.get("separate_fees_idr")):
+        if cash_record["on"] is None:
+            flag("CASH_UNDATED", "budget.on",
+                 "Tanggal dana bebas tidak diketahui. Cek saldo terkini sebelum mengandalkan angka ini.", "verify")
+        elif cash_record["on"] < target["as_of"]:
+            flag("CASH_RECHECK", "budget.on",
+                 "Dana bebas dicatat sebelum tanggal penilaian. Periksa kembali ketersediaannya.", "verify")
     result["monthly_before_idr"] = room
     funding, monthly = result["funding_margin_idr"], result["monthly_remaining_idr"]
     if funding is not None and funding < 0:

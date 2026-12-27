@@ -15,16 +15,18 @@ def compare(key, fact, filing, scope, flag):
     required = key != "temporary"
     timing = "UNKNOWN"
     if seen["value"] is not None and seen["source"]:
-        seen["status"] = "DOCUMENTED" if fact["source"] == "record" else "SELF_REPORTED"
+        seen["status"] = "SELF_REPORTED" if fact["source"] == "self" else "DOCUMENTED"
         if not fact["on"]:
             flag("OBSERVED_DATE", f"{key}.on", f"{title} — cek tanggal pengamatan. Urutannya belum pasti.")
         if fact["source"] == "self":
-            flag("SELF_REPORT", f"{key}.source", f"{title} — cocokkan ingatan dengan dokumen.", "note")
+            flag("SELF_REPORT", f"{key}.source", f"{title} — cocokkan ingatan dengan dokumen.", "verify")
     elif required or seen["value"] is not None or seen["source"] or seen["on"]:
         flag("OBSERVATION", f"{key}.observed", f"{title} — periksa angka dan sumber pengamatan. Kosong bukan nol.")
 
     # Retain the applicant's raw readings even when they cannot substantiate a claim.
-    if fact["submitted"] is not None and fact["proof"] == "copy" and filing["stage"] == "sent":
+    if scope == "NOT_SENT":
+        sent["status"] = "NOT_SENT"
+    elif fact["submitted"] is not None and fact["proof"] == "copy" and filing["stage"] == "sent":
         sent["status"] = "COPY_OF_SUBMISSION"
     elif fact["submitted"] is not None or fact["proof"] or (
         scope == "MATCHED" and key in ("income", "obligations")
@@ -47,6 +49,9 @@ def compare(key, fact, filing, scope, flag):
         elif (fact["visible"] is not None and fact["ack"] == "field" and fact["ack_on"]
               and filing["sent_on"] and filing["stage"] == "sent"):
             issuer["status"] = "FIELD_ACKNOWLEDGED"
+            if fact["ack_on"] == filing["sent_on"]:
+                flag("ACK_SAME_DAY", f"{key}.ack_on",
+                     f"{title} — konfirmasi dan pengiriman bertanggal sama. Urutan dalam hari belum diketahui.", "note")
         else:
             flag("NO_FIELD_PROOF", f"{key}.ack",
                  f"{title} — minta konfirmasi bertanggal untuk angka ini. Tanda terima umum tidak cukup.")

@@ -25,6 +25,9 @@ def review(draft):
         state = "REVIEW_REQUIRED"
     elif any(check["level"] == "wait" for check in checks):
         state = "WAIT_IMPROVE"
+    elif any(check["level"] == "verify" for check in checks):
+        # Uncorroborated amounts may reveal a shortfall, never establish a fit.
+        state = "REVIEW_REQUIRED"
     else:
         state = "PROCEED_WITH_ACTIONS"
     ask = question_for_channel(target, scope, checks)

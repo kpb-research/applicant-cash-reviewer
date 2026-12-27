@@ -122,6 +122,17 @@ def main():
             expect(page.locator("#output .pair")).to_contain_text("−Rp125.000")
             expect(page.locator("#output .pair")).to_contain_text("+Rp1.040.000")
             original = save(page, first)
+            prompts = []
+
+            def keep_work(dialog):
+                prompts.append(dialog.message)
+                dialog.dismiss()
+
+            page.once("dialog", keep_work)
+            page.locator("#new").click()
+            assert len(prompts) == 1 and "unduhan" in prompts[0]
+            expect_state(page, "REVIEW_REQUIRED")
+            expect(page.locator("#income-submitted")).to_have_value("7280000")
             page.locator('[data-check="SUBMITTED_DIFFERS"] button').click()
             field = page.locator("#income-submitted")
             expect(field).to_be_focused()
@@ -165,12 +176,15 @@ def main():
             expect(page.locator('[data-check="OTHER_FILE"]')).to_be_visible()
             raw = b'{"format":"fake",' + second.read_bytes()[1:]
             page.locator("#file").set_input_files({"name": "bad.json", "mimeType": "application/json", "buffer": raw})
-            expect(page.locator("#error")).not_to_be_empty()
+            expect(page.locator("#error")).to_contain_text("File tidak dibuka")
             expect(page.locator("#saveTop")).to_be_hidden()
             expect(page.locator("#output .pair")).to_have_count(0)
+            expect(page.locator("#plan-first")).to_have_value("partner")
+            expect(page.locator("#income-submitted")).to_have_value("7820000")
+            expect(page.locator('[aria-invalid="true"]')).to_have_count(0)
             page.locator("#restore").click()
             expect(page.locator("#output .eyebrow")).to_contain_text("R1")
-    print("Passed synthetic correction, restart, missing and malformed inputs, R1 comparison and recovery.")
+    print("Passed cancellation, synthetic correction, restart, missing and malformed inputs, R1 comparison and recovery.")
 
 
 if __name__ == "__main__":

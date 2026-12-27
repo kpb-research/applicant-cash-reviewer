@@ -16,16 +16,22 @@ ROUTES = {"plain": "R2", "partner": "R1", "reference": "R3", "temporary": "R4",
           "permanent": "R4", "secured": "R5", "loan": "R6"}
 FACTS = {"income": "Penghasilan bersih", "obligations": "Kewajiban bulanan",
          "permanent": "Limit permanen saat ini", "temporary": "Limit sementara (total)"}
-SOURCE = {"record": "Catatan saya", "self": "Ingatan saya"}
+DOCUMENTS = {
+    "income": {"pay_record": "Catatan penghasilan"},
+    "obligations": {"bills": "Rekap tagihan"},
+    "permanent": {"facility": "Surat fasilitas", "statement": "Tagihan kartu"},
+    "temporary": {"facility": "Surat fasilitas", "statement": "Tagihan kartu"},
+}
 PROOF = {"copy": "Salinan terkirim", "memory": "Hanya ingatan"}
 ACK = {"field": "Konfirmasi angka", "general": "Resi umum / dugaan"}
 CHOICES = {"clarify": "Minta penjelasan", "wait": "Tunggu dan perbaiki",
            "alternative": "Bandingkan alternatif", "prepare": "Siapkan dokumen"}
 
 
-def fact_fields():
+def fact_fields(key):
+    sources = {**DOCUMENTS[key], "record": "Catatan saya", "self": "Ingatan saya"}
     return {
-        "observed": ("Yang saya lihat", "money"), "source": ("Dasar pengamatan", SOURCE),
+        "observed": ("Yang saya lihat", "money"), "source": ("Dasar pengamatan", sources),
         "on": ("Tanggal pengamatan", "date"),
         "submitted": ("Yang saya laporkan", "money"), "proof": ("Bukti pengiriman angka", PROOF),
         "visible": ("Angka menurut penerbit", "money"), "ack": ("Dasar konfirmasi", ACK),
@@ -37,7 +43,7 @@ def fact_fields():
 # None always means unknown. There are deliberately no unconstrained text fields.
 FIELDS = {
     "plan": {
-        "as_of": ("Tanggal penilaian", "date"),
+        "as_of": ("Tanggal penilaian (wajib)", "date"),
         "goal": ("Apa yang ingin saya siapkan?", {
             "first": "Kartu kredit pertama", "existing": "Saya sudah punya kartu",
             "secured": "Kartu dengan jaminan deposito", "loan": "Pinjaman tanpa agunan (KTA)"}),
@@ -47,7 +53,7 @@ FIELDS = {
         "increase": ("Jenis kenaikan", {"temporary": "Sementara", "permanent": "Permanen"}),
         "bank": ("Kode bank tujuan (rekaan)", BANKS),
         "channel": ("Kanal yang dipilih", CHANNELS),
-        "use": ("Tujuan penggunaan", {"daily": "Belanja rutin", "online": "Di marketplace",
+        "use": ("Tujuan penggunaan", {"daily": "Belanja rutin", "online": "Belanja marketplace",
                                       "single": "Kebutuhan sekali", "other": "Kebutuhan lain"}),
         "when": ("Tanggal kebutuhan", "date"),
         "choice": ("Langkah yang saya pilih", CHOICES),
@@ -65,7 +71,7 @@ FIELDS = {
         "channel": ("Kanal pengiriman sebenarnya", CHANNELS),
         "sent_on": ("Tanggal pengiriman", "date"),
     },
-    **{key: fact_fields() for key in FACTS},
+    **{key: fact_fields(key) for key in FACTS},
     "card": {
         "statement_on": ("Tanggal tagihan acuan", "date"),
         "age": ("Usia kartu dalam bulan", "months"),
